@@ -1,0 +1,39 @@
+MIT License
+
+Copyright (c) 2026 Star_AIVoice contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---------------------------------------------------------------------------
+Third-party components
+---------------------------------------------------------------------------
+This project uses / bundles the following open-source software:
+
+* GPT-SoVITS (https://github.com/RVC-Boss/GPT-SoVITS) - MIT License
+  Copyright (c) 2024 RVC-Boss
+* PyTorch (https://github.com/pytorch/pytorch) - BSD-3-Clause License
+* Python (https://www.python.org/) - PSF License
+* FunASR / faster-whisper (used only during dataset preparation) -
+  their respective licenses
+
+The FEMME voice model weights and reference audio are NOT covered by the MIT
+License above. They are derived from audio of the game
+"PUKEY GODDESS SHOT TRICK" (《酒鬼女神的酒诡》); all rights to the original
+character, voice and game assets belong to their respective owners.
+See DISCLAIMER.md for details.

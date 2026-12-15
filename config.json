@@ -1,0 +1,15 @@
+{
+  "gpt_sovits_root": "env",
+  "gpt_model": "models\\FEMME-e10.ckpt",
+  "sovits_model": "models\\FEMME_e8_s2208.pth",
+  "ref_audio": "reference\\ref.wav",
+  "ref_text": "reference\\ref_text.txt",
+  "output_dir": "output",
+  "translate_api": "https://translate.googleapis.com/translate_a/single",
+  "translate_providers": ["google", "mymemory"],
+  "translation_replace": [
+    ["親愛なる", "ダーリン"],
+    ["親愛な", "ダーリン"],
+    ["ダーリンちゃん", "ダーリン"]
+  ]
+}
