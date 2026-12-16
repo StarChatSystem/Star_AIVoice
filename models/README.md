@@ -6,7 +6,7 @@
 
 | 文件 | 来源 | 大小 |
 |---|---|---:|
-| `FEMME-e10.ckpt` | [Star_AIVoice-Model](https://github.com/TNThim336699/Star_AIVoice-Model) | ~148 MB |
+| `FEMME-e10.ckpt` | [Star_AIVoice-Model](https://github.com/StarChatSystem/Star_AIVoice-Model) | ~148 MB |
 | `FEMME_e8_s2208.pth` | 同上 | ~129 MB |
 
 下载后放到：

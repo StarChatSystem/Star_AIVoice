@@ -44,7 +44,7 @@
 
 模型权重在独立仓库发布：
 
-> **模型仓库：** https://github.com/TNThim336699/Star_AIVoice-Model
+> **模型仓库：** https://github.com/StarChatSystem/Star_AIVoice-Model
 >
 > 仅限非商业研究使用，详见该仓库的 `MODEL_LICENSE.md`。
 

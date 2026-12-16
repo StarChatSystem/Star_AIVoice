@@ -11,7 +11,7 @@
 | 采样率 | 32 kHz |
 | 文件 | `FEMME-e10.ckpt`（GPT）、`FEMME_e8_s2208.pth`（SoVITS） |
 | 许可 | FEMME Voice Model License 1.0（非商用、仅研究） |
-| 项目 | https://github.com/TNThim336699/Star_AIVoice |
+| 项目 | https://github.com/StarChatSystem/Star_AIVoice |
 
 ## 训练数据
 
@@ -64,6 +64,6 @@
   title  = {Star_AIVoice FEMME Voice Model},
   year   = {2026},
   note   = {GPT-SoVITS v2Pro fine-tune, non-commercial research use only},
-  url    = {https://github.com/TNThim336699/Star_AIVoice-Model}
+  url    = {https://github.com/StarChatSystem/Star_AIVoice-Model}
 }
 ```
