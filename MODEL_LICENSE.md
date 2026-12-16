@@ -4,7 +4,7 @@
 Copyright (c) 2026 Star_AIVoice contributors
 
 This license applies **only** to the model weights distributed in this repository
-(`FEMME-e10.ckpt`, `FEMME_e8_s2208.pth`, and any derivatives). It does **not**
+(`FEMME-e15.ckpt`, `FEMME_e12_s4248.pth`, and any derivatives). It does **not**
 apply to the source code of Star_AIVoice, which is licensed separately under the
 MIT License.
 

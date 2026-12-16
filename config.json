@@ -1,15 +1,46 @@
 {
-  "gpt_sovits_root": "env",
-  "gpt_model": "models\\FEMME-e10.ckpt",
-  "sovits_model": "models\\FEMME_e8_s2208.pth",
-  "ref_audio": "reference\\ref.wav",
-  "ref_text": "reference\\ref_text.txt",
-  "output_dir": "output",
-  "translate_api": "https://translate.googleapis.com/translate_a/single",
-  "translate_providers": ["google", "mymemory"],
-  "translation_replace": [
-    ["親愛なる", "ダーリン"],
-    ["親愛な", "ダーリン"],
-    ["ダーリンちゃん", "ダーリン"]
-  ]
+    "gpt_sovits_root": "env",
+    "gpt_model": "models\\FEMME-e15.ckpt",
+    "sovits_model": "models\\FEMME_e12_s4248.pth",
+    "ref_audio": "reference\\BAR_TALK_PHASE020_040_000.wav",
+    "ref_text": "reference\\ref_text.txt",
+    "ref_preset": "日常",
+    "ref_presets": {
+        "日常": {
+            "audio": "reference\\BAR_TALK_PHASE020_040_000.wav",
+            "text": "reference\\ref_text.txt"
+        },
+        "战斗/技能": {
+            "audio": "reference\\presets\\battle.wav",
+            "text": "reference\\presets\\battle.txt"
+        },
+        "挑逗": {
+            "audio": "reference\\presets\\tease.wav",
+            "text": "reference\\presets\\tease.txt"
+        },
+        "醉态/撒娇": {
+            "audio": "reference\\presets\\drunk.wav",
+            "text": "reference\\presets\\drunk.txt"
+        }
+    },
+    "output_dir": "output",
+    "translate_api": "https://translate.googleapis.com/translate_a/single",
+    "translate_providers": [
+        "google",
+        "mymemory"
+    ],
+    "translation_replace": [
+        [
+            "親愛なる",
+            "ダーリン"
+        ],
+        [
+            "親愛な",
+            "ダーリン"
+        ],
+        [
+            "ダーリンちゃん",
+            "ダーリン"
+        ]
+    ]
 }

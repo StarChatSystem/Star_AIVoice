@@ -22,7 +22,8 @@
 
 **Star_AIVoice** 是一个 Windows 桌面小工具：输入中文 → 点一下 → 自动翻译成日语 → 用游戏《酒鬼女神的酒诡》角色 FEMME（バーカス / ファム）的声线合成语音，并可试听、保存。
 
-- 🎙️ 音色由 **276 条 / 27.5 分钟** 游戏原声微调（GPT-SoVITS v2Pro）
+- 🎙️ 音色由 **276 条 / 27.5 分钟** 游戏原声微调，并做特殊短句加权二次微调（GPT-SoVITS v2Pro）
+- 🎭 **四种参考语气**可选：日常 / 战斗·技能 / 挑逗 / 醉态·撒娇，改善特殊短句的语气还原
 - 🈶 中文自动翻译成日语，译文可手动修改后再合成
 - 🔊 32 kHz 输出，长文本自动按句切分、句间自然停顿
 - 🖥️ 纯 Tkinter 图形界面，双击即用
@@ -74,16 +75,16 @@
 
 从模型仓库下载：
 
-- `FEMME-e10.ckpt`（GPT 语义模型，约 148 MB）
-- `FEMME_e8_s2208.pth`（SoVITS 音色模型，约 129 MB）
+- `FEMME-e15.ckpt`（GPT 语义模型，约 148 MB）
+- `FEMME_e12_s4248.pth`（SoVITS 音色模型，约 129 MB）
 
 放入：
 
 ```
 Star_AIVoice\
 └── models\
-    ├── FEMME-e10.ckpt
-    └── FEMME_e8_s2208.pth
+    ├── FEMME-e15.ckpt
+    └── FEMME_e12_s4248.pth
 ```
 
 ### 3. 准备参考音频（必须，仓库不提供）
@@ -102,15 +103,17 @@ Star_AIVoice\
 ```json
 {
   "gpt_sovits_root": "D:\\GPT-SoVITS\\GPT-SoVITS-v2pro-20250604",
-  "gpt_model": "models\\FEMME-e10.ckpt",
-  "sovits_model": "models\\FEMME_e8_s2208.pth",
+  "gpt_model": "models\\FEMME-e15.ckpt",
+  "sovits_model": "models\\FEMME_e12_s4248.pth",
   "ref_audio": "reference\\ref.wav",
-  "ref_text": "reference\\ref_text.txt"
+  "ref_text": "reference\\ref_text.txt",
+  "ref_preset": "日常"
 }
 ```
 
 - `gpt_sovits_root`：你的 GPT-SoVITS 根目录；便携版保持 `"env"`
 - 其余路径相对于本工具目录
+- 可选多语气参考：在 `ref_presets` 中按 `名称 → {audio, text}` 添加更多参考音频，`ref_preset` 为默认选中的名称
 
 ### 5. 启动
 
@@ -130,6 +133,10 @@ runtime\python.exe Star_AIVoice.py
 2. 点 **① 翻译成日语**，译文出现在下方，可手动润色。
 3. 点 **② 生成 FEMME 语音**，完成后自动播放。
 4. 音频保存在 `output\`，历史列表双击可重播。
+
+在按钮栏右侧的「参考语气」下拉框可选择：**日常 / 战斗·技能 / 挑逗 / 醉态·撒娇**。
+战斗、技能名等短句推荐选「战斗/技能」，醉态台词推荐选「醉态/撒娇」；默认「日常」适合普通对白。
+（本仓库不包含这些参考音频；需自行准备并加入 `config.json` 的 `ref_presets`。）
 
 也可以跳过翻译：直接在日语框输入日语，点②合成。
 
@@ -157,9 +164,11 @@ Star_AIVoice/
 | 字段 | 说明 |
 |---|---|
 | `gpt_sovits_root` | GPT-SoVITS 根目录。便携版为 `"env"`；轻量版填自己的安装路径 |
-| `gpt_model` | 语义模型（GPT）路径，默认 `models\FEMME-e10.ckpt` |
-| `sovits_model` | 音色模型（SoVITS）路径，默认 `models\FEMME_e8_s2208.pth` |
-| `ref_audio` / `ref_text` | 参考音频与逐字台词，决定音色与语气 |
+| `gpt_model` | 语义模型（GPT）路径，默认 `models\FEMME-e15.ckpt` |
+| `sovits_model` | 音色模型（SoVITS）路径，默认 `models\FEMME_e12_s4248.pth` |
+| `ref_audio` / `ref_text` | 默认参考音频与逐字台词，决定音色与语气 |
+| `ref_preset` | 界面默认选中的参考语气名称，默认 `"日常"` |
+| `ref_presets` | 多语气参考预设表（名称 → `audio` / `text` 路径） |
 | `output_dir` | 输出目录 |
 | `translate_api` | 翻译接口，默认 Google 翻译 |
 | `translate_providers` | 翻译提供方顺序，默认 `["google", "mymemory"]` |
@@ -183,11 +192,12 @@ Star_AIVoice/
 | 项 | 值 |
 |---|---|
 | 底座 | GPT-SoVITS v2Pro |
-| 训练数据 | 276 条 / 27.5 分钟（BAR_TALK 198 + BAR_F 32 + BATTLE_F 46） |
+| 训练数据 | 276 条 / 27.5 分钟（BAR_TALK 198 + BAR_F 32 + BATTLE_F 46）；二次微调加权至 354 条（78 条特殊短句重复一次） |
 | 转写 | faster-whisper large-v3-turbo（日语） |
-| SoVITS | 8 epochs，batch=1 |
-| GPT | 10 epochs，top-3 准确率 96.3% |
+| SoVITS | 共 12 epochs（v1 8 epochs + 二次微调 4 epochs），batch=1 |
+| GPT | 共 15 epochs（v1 10 epochs + 二次微调 5 epochs），top-3 准确率约 99.3–99.5% |
 | 推理 | fp32，32 kHz；中文/英文可用但带日语口音 |
+| 参考语气 | 4 套参考音（日常 / 战斗·技能 / 挑逗 / 醉态·撒娇），按台词类型切换 |
 | 听写相似度 | 日语样音 93–97% |
 
 ## 开源协议

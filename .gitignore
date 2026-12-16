@@ -1,13 +1,11 @@
-# 便携运行时与模型（体积大，放 Releases 或模型仓库）
+# 便携版运行时与模型（体积大，走 Releases / 模型仓库，不进代码仓库）
 env/
 models/*.ckpt
 models/*.pth
-models/*.pth.bak
 reference/*.wav
-reference/*.WAV
-reference/*.mp3
+reference/*.txt
+reference/presets/
 output/*.wav
-!output/.gitkeep
 
 # Python
 __pycache__/

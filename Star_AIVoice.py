@@ -19,7 +19,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 APP_NAME = "Star_AIVoice"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 TOOL_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(TOOL_DIR, "config.json")
@@ -29,10 +29,29 @@ LOGO_PATH = os.path.join(ASSETS_DIR, "logo_64.png")
 
 DEFAULT_CONFIG = {
     "gpt_sovits_root": r"env",
-    "gpt_model": r"models\FEMME-e10.ckpt",
-    "sovits_model": r"models\FEMME_e8_s2208.pth",
-    "ref_audio": r"reference\ref.wav",
+    "gpt_model": r"models\FEMME-e15.ckpt",
+    "sovits_model": r"models\FEMME_e12_s4248.pth",
+    "ref_audio": r"reference\BAR_TALK_PHASE020_040_000.wav",
     "ref_text": r"reference\ref_text.txt",
+    "ref_preset": "日常",
+    "ref_presets": {
+        "日常": {
+            "audio": r"reference\BAR_TALK_PHASE020_040_000.wav",
+            "text": r"reference\ref_text.txt",
+        },
+        "战斗/技能": {
+            "audio": r"reference\presets\battle.wav",
+            "text": r"reference\presets\battle.txt",
+        },
+        "挑逗": {
+            "audio": r"reference\presets\tease.wav",
+            "text": r"reference\presets\tease.txt",
+        },
+        "醉态/撒娇": {
+            "audio": r"reference\presets\drunk.wav",
+            "text": r"reference\presets\drunk.txt",
+        },
+    },
     "output_dir": r"output",
     "translate_api": "https://translate.googleapis.com/translate_a/single",
     "translate_providers": ["google", "mymemory"],
@@ -60,6 +79,17 @@ def load_config():
     for k in ("gpt_sovits_root", "gpt_model", "sovits_model",
               "ref_audio", "ref_text", "output_dir"):
         cfg[k] = _abs(cfg.get(k, ""))
+    presets = cfg.get("ref_presets")
+    if isinstance(presets, dict):
+        norm = {}
+        for name, item in presets.items():
+            if not isinstance(item, dict):
+                continue
+            audio = _abs(item.get("audio", ""))
+            text = _abs(item.get("text", ""))
+            if audio or text:
+                norm[str(name)] = {"audio": audio, "text": text}
+        cfg["ref_presets"] = norm
     # 便携版：env 目录自带 GPT-SoVITS 时不依赖外部安装
     env_dir = os.path.join(TOOL_DIR, "env")
     if os.path.isdir(os.path.join(env_dir, "runtime")):
@@ -258,14 +288,27 @@ def _split_sentences(text, limit=60):
     return result or [text.strip()]
 
 
-def synthesize(ja_text, out_path=None):
+def _resolve_reference(preset=None):
+    """返回 (参考音频路径, 参考文本路径)。preset 为空时用 config 的 ref_preset 或 ref_audio。"""
+    presets = CFG.get("ref_presets") or {}
+    name = preset or CFG.get("ref_preset") or ""
+    item = presets.get(name)
+    if isinstance(item, dict) and (item.get("audio") or item.get("text")):
+        return _abs(item.get("audio", "")), _abs(item.get("text", ""))
+    return _abs(CFG.get("ref_audio", "")), _abs(CFG.get("ref_text", ""))
+
+
+def synthesize(ja_text, out_path=None, preset=None):
     _init_tts()
     import numpy as np
     import soundfile as sf
     gen_fn = __import__("GPT_SoVITS.inference_webui", fromlist=["get_tts_wav"]).get_tts_wav
-    ref_text = CFG["ref_text"]
-    if os.path.exists(ref_text):
-        ref_text = open(ref_text, encoding="utf-8").read().strip()
+    ref_audio, ref_text_path = _resolve_reference(preset)
+    if not ref_audio or not os.path.exists(ref_audio):
+        raise RuntimeError("缺少参考音频: %s（请在 config.json 的 ref_presets / ref_audio 中配置）" % (ref_audio or "(空)"))
+    if not ref_text_path or not os.path.exists(ref_text_path):
+        raise RuntimeError("缺少参考文本: %s（应与参考音频逐字一致）" % (ref_text_path or "(空)"))
+    ref_text = open(ref_text_path, encoding="utf-8-sig").read().strip()
     i18n = _tts_state["i18n"]
     ja = i18n("日文")
 
@@ -279,7 +322,7 @@ def synthesize(ja_text, out_path=None):
     for i, sent in enumerate(_split_sentences(ja_text)):
         last = None
         for sr, audio in gen_fn(
-            ref_wav_path=CFG["ref_audio"],
+            ref_wav_path=ref_audio,
             prompt_text=ref_text,
             prompt_language=ja,
             text=sent,
@@ -356,6 +399,15 @@ class App:
 
         bar = ttk.Frame(main)
         bar.pack(fill="x", **pad)
+        tt = ttk.Frame(bar)
+        tt.pack(side="right")
+        _presets = list((CFG.get("ref_presets") or {}).keys())
+        _def_preset = CFG.get("ref_preset") if CFG.get("ref_preset") in _presets else (_presets[0] if _presets else "")
+        ttk.Label(tt, text="参考语气:", foreground="#555").pack(side="left")
+        self.var_preset = tk.StringVar(value=_def_preset)
+        self.cmb_preset = ttk.Combobox(tt, textvariable=self.var_preset, values=_presets,
+                                       state="readonly", width=10)
+        self.cmb_preset.pack(side="left", padx=(4, 0))
         self.btn_trans = ttk.Button(bar, text="① 翻译成日语", command=self.do_translate)
         self.btn_trans.pack(side="left")
         self.btn_synth = ttk.Button(bar, text="② 生成 FEMME 语音", command=self.do_synth)
@@ -430,7 +482,8 @@ class App:
     def show_about(self):
         text = (
             "%s v%s\n\n"
-            "用途：将输入的中文翻译成日语，并用《酒鬼女神的酒诡》角色 FEMME 的音色合成语音。\n\n"
+            "用途：将输入的中文翻译成日语，并用《酒鬼女神的酒诡》角色 FEMME 的音色合成语音。\n"
+            "参考语气：界面右上角可切换「日常 / 战斗·技能 / 挑逗 / 醉态·撒娇」四种参考语气，改善特殊短句的语气还原。\n\n"
             "免责声明\n"
             "1. 本项目仅供个人学习、研究与技术交流，禁止任何形式的商业用途。\n"
             "2. 语音模型基于游戏内音频微调，游戏角色、语音、美术等素材版权归原游戏开发商/发行商所有。\n"
@@ -474,7 +527,8 @@ class App:
             self._run(job, ok, lambda e: self.set_status("翻译失败: %s" % e), "正在翻译…")
             return
 
-        self._run(lambda: synthesize(ja), self._on_synth_done,
+        preset = self.var_preset.get() if hasattr(self, "var_preset") else None
+        self._run(lambda: synthesize(ja, preset=preset or None), self._on_synth_done,
                   lambda e: self.set_status("合成失败: %s" % e),
                   "正在合成…（首次需加载模型，约 20-40 秒）")
 
