@@ -15,7 +15,7 @@ GPT-SoVITS 推理需要一段 **参考音频 + 对应逐字文本**，用来确�
 | 挑逗 | `reference/presets/tease.wav` | `reference/presets/tease.txt` | 挑衅、调戏语气 |
 | 醉态/撒娇 | `reference/presets/drunk.wav` | `reference/presets/drunk.txt` | 醉态、撒娇台词 |
 
-此外，`special_cases` 中的指定台词「ファムファムファムファム」使用 `reference/presets/chant_selfref.wav` 与 `chant_selfref.txt`（原句两端补静音后的参考音频），只随成品包分发，不在界面的参考语气下拉框中显示。
+此外，`special_cases` 中的指定台词「ファムファムファムファム」使用 `reference/presets/chant_selfref.wav` 与 `chant_selfref.txt`（原句两端补静音后的参考音频）；长句「わかった。それじゃあ、ふたりでたくさん背徳的なこと、しようね……」使用 `reference/presets/backtoku_orig.wav`（原版整句，同时作为参考音与校准目标）和 `backtoku_ref.txt`。这些文件只随成品包分发，不在界面的参考语气下拉框中显示。
 
 > 压缩包内的预设参考音频同样来自游戏原声，仅随包分发，**不会上传到公开仓库**（`.gitignore` 已忽略 `reference/**/*.wav` 与 `*.txt`）。
 

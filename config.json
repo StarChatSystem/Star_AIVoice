@@ -52,6 +52,36 @@
             "temperature": 0.4,
             "top_p": 0.6,
             "top_k": 15
+        },
+        "わかった。それじゃあ、ふたりでたくさん背徳的なこと、しようね……": {
+            "text": "わかった。それじゃあ、ふたりでたくさん背徳的なこと、しようね……",
+            "match_groups": [
+                [
+                    "わかった",
+                    "わかりました"
+                ],
+                [
+                    "それじゃあ",
+                    "それでは",
+                    "じゃあ"
+                ],
+                [
+                    "背徳",
+                    "不道徳"
+                ],
+                [
+                    "しよう",
+                    "しましょう"
+                ]
+            ],
+            "gpt_model": "models\\FEMME-e15.ckpt",
+            "sovits_model": "models\\FEMME_e12_s4248.pth",
+            "ref_audio": "reference\\presets\\backtoku_orig.wav",
+            "ref_text": "reference\\presets\\backtoku_ref.txt",
+            "calibrate_ref": "reference\\presets\\backtoku_orig.wav",
+            "temperature": 0.8,
+            "top_p": 0.9,
+            "top_k": 20
         }
     }
 }

@@ -19,7 +19,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 APP_NAME = "Star_AIVoice"
-VERSION = "1.2.0"
+VERSION = "2.0.0"
 
 TOOL_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(TOOL_DIR, "config.json")
@@ -62,6 +62,23 @@ DEFAULT_CONFIG = {
             "temperature": 0.4,
             "top_p": 0.6,
             "top_k": 15,
+        },
+        "わかった。それじゃあ、ふたりでたくさん背徳的なこと、しようね……": {
+            "text": "わかった。それじゃあ、ふたりでたくさん背徳的なこと、しようね……",
+            "match_groups": [
+                ["わかった", "わかりました"],
+                ["それじゃあ", "それでは", "じゃあ"],
+                ["背徳", "不道徳"],
+                ["しよう", "しましょう"],
+            ],
+            "gpt_model": r"models\FEMME-e15.ckpt",
+            "sovits_model": r"models\FEMME_e12_s4248.pth",
+            "ref_audio": r"reference\presets\backtoku_orig.wav",
+            "ref_text": r"reference\presets\backtoku_ref.txt",
+            "calibrate_ref": r"reference\presets\backtoku_orig.wav",
+            "temperature": 0.8,
+            "top_p": 0.9,
+            "top_k": 20,
         },
     },
     "output_dir": r"output",
@@ -116,12 +133,18 @@ def load_config():
             if not isinstance(item, dict):
                 continue
             entry = {}
-            for k in ("gpt_model", "sovits_model", "ref_audio", "ref_text"):
+            for k in ("gpt_model", "sovits_model", "ref_audio", "ref_text", "calibrate_ref"):
                 if item.get(k):
                     entry[k] = _abs(item[k])
             for k in ("temperature", "top_p", "top_k"):
                 if item.get(k) is not None:
                     entry[k] = item[k]
+            if item.get("text"):
+                entry["text"] = str(item["text"])
+            if isinstance(item.get("match_groups"), list):
+                groups = [[str(x) for x in g if str(x)] for g in item["match_groups"] if isinstance(g, list)]
+                if groups and all(groups):
+                    entry["match_groups"] = groups
             if entry:
                 norm_cases[_norm_case_key(name)] = entry
         cfg["special_cases"] = norm_cases
@@ -342,17 +365,31 @@ def _resolve_reference(preset=None):
     return _abs(CFG.get("ref_audio", "")), _abs(CFG.get("ref_text", ""))
 
 
-def _find_special_case(text):
-    cases = CFG.get("special_cases") or {}
-    case = cases.get(_norm_case_key(text))
-    if not case:
-        return None
+def _case_files_ok(case):
     # 特殊权重/参考音未随包提供时自动回退到默认模型
     for k in ("gpt_model", "sovits_model", "ref_audio", "ref_text"):
         p = case.get(k)
         if p and not os.path.exists(p):
-            return None
-    return case
+            return False
+    return True
+
+
+def _find_special_case(text):
+    cases = CFG.get("special_cases") or {}
+    key = _norm_case_key(text)
+    if not key:
+        return None
+    case = cases.get(key)
+    if case:
+        return case if _case_files_ok(case) else None
+    # 没有精确命中时，按关键词组匹配（容忍标点、送假名与机翻近义词差异）
+    for item in cases.values():
+        groups = item.get("match_groups")
+        if not groups:
+            continue
+        if all(any(tok in key for tok in grp) for grp in groups):
+            return item if _case_files_ok(item) else None
+    return None
 
 
 def _ensure_weights(gpt_model, sovits_model):
@@ -387,10 +424,16 @@ def synthesize(ja_text, out_path=None, preset=None):
 
     pieces = []
     sr_out = 32000
-    sentences = _split_sentences(ja_text)
+    # 整段文本直接命中特殊台词时不再按句号拆分（例如长句中间有「。」）
+    whole_case = _find_special_case(ja_text)
+    if whole_case:
+        sentences = [whole_case.get("text") or ja_text.strip()]
+    else:
+        sentences = _split_sentences(ja_text)
     for i, sent in enumerate(sentences):
-        case = _find_special_case(sent)
+        case = whole_case if (whole_case and len(sentences) == 1) else _find_special_case(sent)
         top_p, temperature, top_k = 1.0, 1.0, 20
+        calibrate_ref = None
         if case:
             gpt_model = case.get("gpt_model") or CFG["gpt_model"]
             sovits_model = case.get("sovits_model") or CFG["sovits_model"]
@@ -399,6 +442,7 @@ def synthesize(ja_text, out_path=None, preset=None):
             top_p = float(case.get("top_p", top_p))
             temperature = float(case.get("temperature", temperature))
             top_k = int(case.get("top_k", top_k))
+            calibrate_ref = case.get("calibrate_ref")
         else:
             gpt_model = CFG["gpt_model"]
             sovits_model = CFG["sovits_model"]
@@ -426,6 +470,15 @@ def synthesize(ja_text, out_path=None, preset=None):
             continue
         sr_out, audio = last
         a = np.asarray(audio, dtype=np.int16)
+        # 指定台词可选：把模型输出校准到原版录音的时长与声调曲线（音色仍来自模型）
+        if calibrate_ref and os.path.exists(calibrate_ref):
+            try:
+                from prosody_calibrate import calibrate_audio
+                cal, sr_cal = calibrate_audio(a, sr_out, calibrate_ref, out_sr=sr_out)
+                a = np.clip(cal * 32767.0, -32768, 32767).astype(np.int16)
+                sr_out = sr_cal
+            except Exception:
+                pass  # 校准失败时退回模型原始输出
         pieces.append(a)
         # 句间停顿；最后一句后不再追加，避免成品尾部多出 0.18 秒静音
         if i + 1 < len(sentences):
@@ -576,7 +629,8 @@ class App:
         text = (
             "%s v%s\n\n"
             "用途：将输入的中文翻译成日语，并用《酒鬼女神的酒诡》角色 FEMME 的音色合成语音。\n"
-            "参考语气：界面右上角可切换「日常 / 战斗·技能 / 挑逗 / 醉态·撒娇」四种参考语气，改善特殊短句的语气还原。\n\n"
+            "参考语气：界面右上角可切换「日常 / 战斗·技能 / 挑逗 / 醉态·撒娇」四种参考语气，改善特殊短句的语气还原。\n"
+            "指定台词：部分台词会自动切换专用模型与参考音，个别长句还会以原版录音校准时长与声调。\n\n"
             "免责声明\n"
             "1. 本项目仅供个人学习、研究与技术交流，禁止任何形式的商业用途。\n"
             "2. 语音模型基于游戏内音频微调，游戏角色、语音、美术等素材版权归原游戏开发商/发行商所有。\n"
