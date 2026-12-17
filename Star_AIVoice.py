@@ -19,7 +19,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 APP_NAME = "Star_AIVoice"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 TOOL_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(TOOL_DIR, "config.json")
@@ -52,6 +52,18 @@ DEFAULT_CONFIG = {
             "text": r"reference\presets\drunk.txt",
         },
     },
+    # 指定台词专用：使用针对该句微调的权重和原句参考音，不影响其他台词
+    "special_cases": {
+        "ファムファムファムファム": {
+            "gpt_model": r"models\FEMME4-e15.ckpt",
+            "sovits_model": r"models\FEMME4_e8_s960.pth",
+            "ref_audio": r"reference\presets\chant_selfref.wav",
+            "ref_text": r"reference\presets\chant_selfref.txt",
+            "temperature": 0.4,
+            "top_p": 0.6,
+            "top_k": 15,
+        },
+    },
     "output_dir": r"output",
     "translate_api": "https://translate.googleapis.com/translate_a/single",
     "translate_providers": ["google", "mymemory"],
@@ -67,6 +79,13 @@ def _abs(path):
     if path and not os.path.isabs(path):
         return os.path.normpath(os.path.join(TOOL_DIR, path))
     return path
+
+
+_CASE_PUNCT = " \t\r\n　。、，,.．！？!?；;：:…・「」『』"
+
+
+def _norm_case_key(text):
+    return "".join(ch for ch in str(text or "") if ch not in _CASE_PUNCT)
 
 
 def load_config():
@@ -90,6 +109,24 @@ def load_config():
             if audio or text:
                 norm[str(name)] = {"audio": audio, "text": text}
         cfg["ref_presets"] = norm
+    cases = cfg.get("special_cases")
+    if isinstance(cases, dict):
+        norm_cases = {}
+        for name, item in cases.items():
+            if not isinstance(item, dict):
+                continue
+            entry = {}
+            for k in ("gpt_model", "sovits_model", "ref_audio", "ref_text"):
+                if item.get(k):
+                    entry[k] = _abs(item[k])
+            for k in ("temperature", "top_p", "top_k"):
+                if item.get(k) is not None:
+                    entry[k] = item[k]
+            if entry:
+                norm_cases[_norm_case_key(name)] = entry
+        cfg["special_cases"] = norm_cases
+    else:
+        cfg["special_cases"] = {}
     # 便携版：env 目录自带 GPT-SoVITS 时不依赖外部安装
     env_dir = os.path.join(TOOL_DIR, "env")
     if os.path.isdir(os.path.join(env_dir, "runtime")):
@@ -247,7 +284,9 @@ def _init_tts():
     # 让 inference_webui 在 import 时直接加载我们的权重，避免它去找空目录里的默认模型
     os.environ["gpt_path"] = CFG["gpt_model"]
     os.environ["sovits_path"] = CFG["sovits_model"]
-    from GPT_SoVITS.inference_webui import get_tts_wav  # noqa
+    from GPT_SoVITS.inference_webui import (  # noqa
+        get_tts_wav, change_gpt_weights, change_sovits_weights,
+    )
     for p in (CFG["gpt_model"], CFG["sovits_model"], CFG["ref_audio"]):
         if not os.path.exists(p):
             raise RuntimeError("缺失文件: %s" % p)
@@ -255,6 +294,11 @@ def _init_tts():
         raise RuntimeError(
             "缺少参考文本: %s\n请把与参考音频一致的日文台词写入该文件。" % CFG["ref_text"])
     _tts_state["i18n"] = I18nAuto()
+    _tts_state["get_tts_wav"] = get_tts_wav
+    _tts_state["change_gpt_weights"] = change_gpt_weights
+    _tts_state["change_sovits_weights"] = change_sovits_weights
+    _tts_state["active_gpt"] = os.path.normcase(os.path.abspath(CFG["gpt_model"]))
+    _tts_state["active_sovits"] = os.path.normcase(os.path.abspath(CFG["sovits_model"]))
     _tts_state["ready"] = True
 
 
@@ -298,20 +342,44 @@ def _resolve_reference(preset=None):
     return _abs(CFG.get("ref_audio", "")), _abs(CFG.get("ref_text", ""))
 
 
+def _find_special_case(text):
+    cases = CFG.get("special_cases") or {}
+    case = cases.get(_norm_case_key(text))
+    if not case:
+        return None
+    # 特殊权重/参考音未随包提供时自动回退到默认模型
+    for k in ("gpt_model", "sovits_model", "ref_audio", "ref_text"):
+        p = case.get(k)
+        if p and not os.path.exists(p):
+            return None
+    return case
+
+
+def _ensure_weights(gpt_model, sovits_model):
+    """按需切换 GPT / SoVITS 权重；路径没变时不重复加载。"""
+    _init_tts()
+    g = os.path.normcase(os.path.abspath(gpt_model))
+    s = os.path.normcase(os.path.abspath(sovits_model))
+    for label, p in (("GPT 模型", gpt_model), ("SoVITS 模型", sovits_model)):
+        if not os.path.exists(p):
+            raise RuntimeError("缺失%s: %s" % (label, p))
+    ja = _tts_state["i18n"]("日文")
+    if _tts_state.get("active_gpt") != g:
+        _tts_state["change_gpt_weights"](gpt_model)
+        _tts_state["active_gpt"] = g
+    if _tts_state.get("active_sovits") != s:
+        # change_sovits_weights 是生成器，必须迭代到底才会完成加载
+        for _ in _tts_state["change_sovits_weights"](sovits_model, ja, ja):
+            pass
+        _tts_state["active_sovits"] = s
+
+
 def synthesize(ja_text, out_path=None, preset=None):
     _init_tts()
     import numpy as np
     import soundfile as sf
-    gen_fn = __import__("GPT_SoVITS.inference_webui", fromlist=["get_tts_wav"]).get_tts_wav
+    gen_fn = _tts_state["get_tts_wav"]
     ref_audio, ref_text_path = _resolve_reference(preset)
-    if not ref_audio or not os.path.exists(ref_audio):
-        raise RuntimeError("缺少参考音频: %s（请在 config.json 的 ref_presets / ref_audio 中配置）" % (ref_audio or "(空)"))
-    if not ref_text_path or not os.path.exists(ref_text_path):
-        raise RuntimeError("缺少参考文本: %s（应与参考音频逐字一致）" % (ref_text_path or "(空)"))
-    ref_text = open(ref_text_path, encoding="utf-8-sig").read().strip()
-    i18n = _tts_state["i18n"]
-    ja = i18n("日文")
-
     if out_path is None:
         outdir = CFG["output_dir"]
         os.makedirs(outdir, exist_ok=True)
@@ -319,16 +387,39 @@ def synthesize(ja_text, out_path=None, preset=None):
 
     pieces = []
     sr_out = 32000
-    for i, sent in enumerate(_split_sentences(ja_text)):
+    sentences = _split_sentences(ja_text)
+    for i, sent in enumerate(sentences):
+        case = _find_special_case(sent)
+        top_p, temperature, top_k = 1.0, 1.0, 20
+        if case:
+            gpt_model = case.get("gpt_model") or CFG["gpt_model"]
+            sovits_model = case.get("sovits_model") or CFG["sovits_model"]
+            s_ref_audio = case.get("ref_audio") or ref_audio
+            s_ref_text = case.get("ref_text") or ref_text_path
+            top_p = float(case.get("top_p", top_p))
+            temperature = float(case.get("temperature", temperature))
+            top_k = int(case.get("top_k", top_k))
+        else:
+            gpt_model = CFG["gpt_model"]
+            sovits_model = CFG["sovits_model"]
+            s_ref_audio, s_ref_text = ref_audio, ref_text_path
+        for label, p in (("参考音频", s_ref_audio), ("参考文本", s_ref_text)):
+            if not p or not os.path.exists(p):
+                raise RuntimeError("缺少%s: %s（请在 config.json 的 ref_presets / ref_audio 中配置）" % (label, p or "(空)"))
+        _ensure_weights(gpt_model, sovits_model)
+        prompt_text = open(s_ref_text, encoding="utf-8-sig").read().strip()
+        i18n = _tts_state["i18n"]
+        ja = i18n("日文")
         last = None
         for sr, audio in gen_fn(
-            ref_wav_path=ref_audio,
-            prompt_text=ref_text,
+            ref_wav_path=s_ref_audio,
+            prompt_text=prompt_text,
             prompt_language=ja,
             text=sent,
             text_language=ja,
-            top_p=1,
-            temperature=1,
+            top_k=top_k,
+            top_p=top_p,
+            temperature=temperature,
         ):
             last = (sr, audio)
         if last is None:
@@ -336,7 +427,9 @@ def synthesize(ja_text, out_path=None, preset=None):
         sr_out, audio = last
         a = np.asarray(audio, dtype=np.int16)
         pieces.append(a)
-        pieces.append(np.zeros(int(sr_out * 0.18), dtype=np.int16))  # 句间停顿
+        # 句间停顿；最后一句后不再追加，避免成品尾部多出 0.18 秒静音
+        if i + 1 < len(sentences):
+            pieces.append(np.zeros(int(sr_out * 0.18), dtype=np.int16))
     if not pieces:
         raise RuntimeError("合成失败：没有产出音频")
     full = np.concatenate(pieces)

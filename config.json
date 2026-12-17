@@ -42,5 +42,16 @@
             "ダーリンちゃん",
             "ダーリン"
         ]
-    ]
+    ],
+    "special_cases": {
+        "ファムファムファムファム": {
+            "gpt_model": "models\\FEMME4-e15.ckpt",
+            "sovits_model": "models\\FEMME4_e8_s960.pth",
+            "ref_audio": "reference\\presets\\chant_selfref.wav",
+            "ref_text": "reference\\presets\\chant_selfref.txt",
+            "temperature": 0.4,
+            "top_p": 0.6,
+            "top_k": 15
+        }
+    }
 }
